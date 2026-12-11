@@ -16,8 +16,11 @@
           <button v-if="doc.fujian" class="pill-btn ghost" @click="download">
             <el-icon><Download /></el-icon> 下载附件
           </button>
-          <button class="pill-btn" @click="$router.push('/workbench/edit/' + doc.id)">
+          <button v-if="canEdit" class="pill-btn" @click="$router.push('/workbench/edit/' + doc.id)">
             <el-icon><EditPen /></el-icon> 编辑 <span class="pill-arrow">→</span>
+          </button>
+          <button v-else-if="!currentUser" class="pill-btn ghost" @click="$router.push('/login?redirect=' + encodeURIComponent(route.fullPath))">
+            <el-icon><User /></el-icon> 登录
           </button>
         </div>
       </div>
@@ -35,6 +38,8 @@
             <span>发布于 {{ doc.faburiqi || doc.addtime?.slice(0, 10) || '-' }}</span>
             <span class="meta-sep">·</span>
             <span>更新于 {{ doc.addtime || '-' }}</span>
+            <span class="meta-sep">·</span>
+            <span>创建者 {{ doc.zuozhe || '-' }}</span>
           </div>
           <p class="paper-intro" v-if="doc.wendangjieshao">{{ doc.wendangjieshao }}</p>
         </header>
@@ -43,13 +48,13 @@
 
         <!-- 正文：Markdown 渲染 / 富文本 -->
         <MdPreview v-if="isMd && hasMd" :modelValue="doc.neirongmd" editorId="reader-md" :theme="settings.theme" class="md-preview" />
-        <div v-else-if="hasContent" class="rich-content" v-html="doc.neirong"></div>
+        <div v-else-if="hasContent" class="rich-content" v-html="safeHtml"></div>
 
         <!-- 无正文：附件型文档 -->
         <div v-else class="no-content">
           <el-icon :size="40" color="#bfbfbf"><Document /></el-icon>
           <p class="no-content-title">这是一份附件型文档</p>
-          <p class="no-content-desc">正文尚未在线撰写，可下载附件查看，或点击「编辑」为它补充在线正文。</p>
+          <p class="no-content-desc">{{ canEdit ? '正文尚未在线撰写，可下载附件查看，或点击「编辑」为它补充在线正文。' : '正文尚未在线撰写，可下载附件查看；在线正文由创建者维护。' }}</p>
           <div class="attach-box" v-if="doc.fujian">
             <el-icon :size="20" color="#00b96b"><Paperclip /></el-icon>
             <span class="attach-name text-ellipsis">{{ fileName(doc.fujian) }}</span>
@@ -76,7 +81,7 @@
             </div>
             <div class="history-meta">{{ v.bianjiren || '访客' }} · {{ v.addtime }}</div>
           </div>
-          <el-button link type="primary" size="small" @click.stop="restoreVersion(v)">恢复</el-button>
+          <el-button v-if="canEdit" link type="primary" size="small" @click.stop="restoreVersion(v)">恢复</el-button>
         </div>
         <el-empty v-if="!historyLoading && !versions.length" description="暂无历史版本" :image-size="60" />
       </div>
@@ -87,10 +92,10 @@
       <div class="preview-meta">{{ previewRow.bianjiren }} · {{ previewRow.beizhu }}</div>
       <MdPreview v-if="previewRow.leixing === 'Markdown' && (previewRow.neirongmd || '').trim()"
         :modelValue="previewRow.neirongmd" editorId="version-md" :theme="settings.theme" />
-      <div v-else class="rich-content preview-body" v-html="previewRow.neirong || '<p>（空正文）</p>'"></div>
+      <div v-else class="rich-content preview-body" v-html="safePreviewHtml"></div>
       <template #footer>
         <el-button @click="previewVisible = false">关闭</el-button>
-        <el-button type="primary" @click="restoreVersion(previewRow)">恢复此版本</el-button>
+        <el-button v-if="canEdit" type="primary" @click="restoreVersion(previewRow)">恢复此版本</el-button>
       </template>
     </el-dialog>
   </div>
@@ -102,9 +107,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { MdPreview } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
+import DOMPurify from 'dompurify'
 import { wendangApi, lishiApi, saveHistory, typeColor } from '@/api'
 import { useReveal } from '@/composables/useReveal'
 import { settings } from '@/composables/useSettings'
+import { currentUser } from '@/composables/useAuth'
 
 const { refresh } = useReveal()
 const route = useRoute()
@@ -118,6 +125,11 @@ const hasContent = computed(() => {
   const html = doc.value?.neirong || ''
   return html.replace(/<[^>]+>/g, '').trim().length > 0 || /<img|<table/i.test(html)
 })
+// 仅创建者本人可编辑/恢复（后端同步强制校验）
+const canEdit = computed(() => !!currentUser.value && !!doc.value && doc.value.zuozhe === currentUser.value.username)
+// 富文本渲染前消毒，防存储型 XSS
+const safeHtml = computed(() => DOMPurify.sanitize(doc.value?.neirong || ''))
+const safePreviewHtml = computed(() => DOMPurify.sanitize(previewRow.value.neirong || '<p>（空正文）</p>'))
 
 // 历史版本
 const historyVisible = ref(false)
@@ -149,6 +161,7 @@ async function loadHistory() {
 }
 function previewVersion(v) { previewRow.value = v; previewVisible.value = true }
 async function restoreVersion(v) {
+  if (!canEdit.value) { ElMessage.warning('仅创建者可恢复该文档的历史版本'); return }
   try {
     await ElMessageBox.confirm(`恢复到 ${v.addtime} 的版本？当前内容会先记入历史。`, '恢复版本', { type: 'warning' })
   } catch { return }

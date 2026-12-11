@@ -39,7 +39,7 @@
           <h2 class="detail-title">{{ current.gonggaobiaoti }}</h2>
           <div class="detail-date">发布于 {{ current.faburiqi || current.addtime || '-' }}</div>
           <div class="detail-divider"></div>
-          <div class="rich-content" v-html="current.neirong || '<p>暂无内容</p>'"></div>
+          <div class="rich-content" v-html="safeNoticeHtml"></div>
         </div>
       </template>
     </el-drawer>
@@ -47,11 +47,14 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
+import DOMPurify from 'dompurify'
 import { gonggaoApi } from '@/api'
 import { useReveal } from '@/composables/useReveal'
 
 const { refresh } = useReveal()
+// 公告富文本渲染前消毒，防存储型 XSS
+const safeNoticeHtml = computed(() => DOMPurify.sanitize(current.value?.neirong || '<p>暂无内容</p>'))
 
 const loading = ref(false)
 const notices = ref([])

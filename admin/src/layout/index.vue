@@ -3,7 +3,7 @@
     <el-aside :width="isCollapse ? '64px' : 'var(--sidebar-w)'" class="aside">
       <div class="logo" @click="isCollapse = !isCollapse">
         <img :src="'/favicon.svg'" alt="墨页 Logo" class="logo-mark" />
-        <span v-show="!isCollapse" class="logo-text">墨页 · 管理后台</span>
+        <span v-show="!isCollapse" class="logo-text">墨页 · 管理控制台</span>
       </div>
 
       <el-menu :default-active="route.path" :collapse="isCollapse" :collapse-transition="false"
@@ -18,7 +18,7 @@
       </el-menu>
 
       <div v-show="!isCollapse" class="aside-bottom">
-        <el-icon><InfoFilled /></el-icon> v1.0 · 课程设计项目
+        <el-icon><InfoFilled /></el-icon> v1.0 · 管理控制台
       </div>
     </el-aside>
 
@@ -29,7 +29,7 @@
             <component :is="isCollapse ? 'Expand' : 'Fold'" />
           </el-icon>
           <div class="breadcrumb">
-            <span>管理后台</span>
+            <span>管理控制台</span>
             <el-icon><ArrowRight /></el-icon>
             <strong>{{ route.meta.title || '首页' }}</strong>
           </div>
@@ -78,10 +78,12 @@ const allChildren = computed(() => {
   const layoutRoute = router.options.routes.find(r => r.path === '/')
   return layoutRoute?.children || []
 })
+// 分组表达管理职责：内容与数据 / 组织与人员 / 系统设置
+// 前台工作台负责创作，本控制台负责管理与审计（见 docs/角色分工说明.md）
 const menuGroups = computed(() => [
-  { title: '工作区', items: allChildren.value.filter(r => r.meta.group !== 'org' && r.meta.group !== 'system') },
-  { title: '组织管理', items: allChildren.value.filter(r => r.meta.group === 'org') },
-  { title: '系统', items: allChildren.value.filter(r => r.meta.group === 'system') }
+  { title: '内容与数据', items: allChildren.value.filter(r => r.meta.group !== 'org' && r.meta.group !== 'system') },
+  { title: '组织与人员', items: allChildren.value.filter(r => r.meta.group === 'org') },
+  { title: '系统设置', items: allChildren.value.filter(r => r.meta.group === 'system') }
 ])
 
 function goFront() { window.open('http://localhost:5174', '_blank') }

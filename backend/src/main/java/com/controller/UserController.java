@@ -52,7 +52,7 @@ public class UserController{
 	@PostMapping(value = "/login")
 	public R login(String username, String password, String captcha, HttpServletRequest request) {
 		UserEntity user = userService.selectOne(new EntityWrapper<UserEntity>().eq("username", username));
-		if(user==null || !user.getPassword().equals(password)) {
+		if(user==null || !user.getPassword().equals(hashPwd(username, password))) {
 			return R.error("账号或密码不正确");
 		}
 		String token = tokenService.generateToken(user.getId(),username, "users", user.getRole());
@@ -60,15 +60,15 @@ public class UserController{
 	}
 	
 	/**
-	 * 注册
+	 * 注册（企业内账号由管理员开通，不再公开注册）
 	 */
-	@IgnoreAuth
 	@PostMapping(value = "/register")
 	public R register(@RequestBody UserEntity user){
 //    	ValidatorUtils.validateEntity(user);
     	if(userService.selectOne(new EntityWrapper<UserEntity>().eq("username", user.getUsername())) !=null) {
     		return R.error("用户已存在");
     	}
+        user.setPassword(hashPwd(user.getUsername(), user.getPassword()));
         userService.insert(user);
         return R.ok();
     }
@@ -83,16 +83,15 @@ public class UserController{
 	}
 	
 	/**
-     * 密码重置
+     * 密码重置（仅管理员）
      */
-    @IgnoreAuth
 	@RequestMapping(value = "/resetPass")
     public R resetPass(String username, HttpServletRequest request){
     	UserEntity user = userService.selectOne(new EntityWrapper<UserEntity>().eq("username", username));
     	if(user==null) {
     		return R.error("账号不存在");
     	}
-    	user.setPassword("123456");
+    	user.setPassword(hashPwd(username, "123456"));
         userService.update(user,null);
         return R.ok("密码已重置为：123456");
     }
@@ -145,6 +144,7 @@ public class UserController{
     	if(userService.selectOne(new EntityWrapper<UserEntity>().eq("username", user.getUsername())) !=null) {
     		return R.error("用户已存在");
     	}
+        user.setPassword(hashPwd(user.getUsername(), user.getPassword()));
         userService.insert(user);
         return R.ok();
     }
@@ -159,6 +159,10 @@ public class UserController{
     	if(u!=null && u.getId()!=user.getId() && u.getUsername().equals(user.getUsername())) {
     		return R.error("用户名已存在。");
     	}
+        // 明文口令入库前加盐哈希；已是 64 位哈希则原样保留
+        if (user.getPassword() != null && !user.getPassword().isEmpty() && !user.getPassword().matches("[0-9a-f]{64}")) {
+            user.setPassword(hashPwd(user.getUsername(), user.getPassword()));
+        }
         userService.updateById(user);//全部更新
         return R.ok();
     }
@@ -170,5 +174,21 @@ public class UserController{
     public R delete(@RequestBody Long[] ids){
         userService.deleteBatchIds(Arrays.asList(ids));
         return R.ok();
+    }
+
+    /**
+     * 口令加盐哈希：SHA-256(口令:用户名)，不可逆；用户名充当每用户独立盐。
+     * 库中只存哈希，登录/重置/改密统一走此函数。
+     */
+    private static String hashPwd(String username, String password) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest((password + ":" + username).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 }

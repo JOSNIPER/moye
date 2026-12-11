@@ -75,6 +75,28 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
         	request.getSession().setAttribute("role", tokenEntity.getRole());
         	request.getSession().setAttribute("tableName", tokenEntity.getTablename());
         	request.getSession().setAttribute("username", tokenEntity.getUsername());
+            // 角色守卫（企业内权限隔离）：
+            // 1) 组织与账号模块（users/bumen/gangwei/yuangong）仅管理员（session/logout 自助例外）；
+            // 2) 公告写接口、历史版本删除仅管理员；
+            // 3) 文档写接口登录即可，归属校验在 Controller 内（员工仅维护自建文档）。
+            String path = request.getRequestURI().substring(request.getContextPath().length());
+            boolean admin = "管理员".equals(tokenEntity.getRole());
+            boolean write = path.endsWith("/save") || path.endsWith("/add")
+                    || path.endsWith("/update") || path.endsWith("/delete");
+            boolean denied = !admin && (
+                    (path.startsWith("/users/") && !path.equals("/users/session") && !path.equals("/users/logout"))
+                    || path.startsWith("/bumen/")
+                    || path.startsWith("/gangwei/") || path.startsWith("/yuangong/")
+                    || (path.startsWith("/gonggaoxinxi/") && write)
+                    || path.startsWith("/wendanglishi/delete"));
+            if (denied) {
+                response.setCharacterEncoding("UTF-8");
+                response.setContentType("application/json; charset=utf-8");
+                PrintWriter pw = response.getWriter();
+                pw.print(JSONObject.toJSONString(R.error(403, "无权限：该操作仅管理员可用")));
+                pw.close();
+                return false;
+            }
         	return true;
         }
         

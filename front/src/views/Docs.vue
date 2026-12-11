@@ -13,15 +13,20 @@
     <div class="page-head reveal">
       <div>
         <h2 class="wb-title">{{ currentTypeName }}</h2>
-        <p class="wb-sub">共 {{ total }} 份文档 · 点击打开阅读 · 支持拖拽文件导入</p>
+        <p class="wb-sub">共 {{ total }} 份文档 · {{ currentUser ? '打开阅读、在线编辑 · 拖拽文件可快速建档' : '访客只读浏览与下载 · 登录员工账号后可创作' }}</p>
       </div>
       <div class="head-actions">
-        <button class="pill-btn ghost" @click="fileInput.click()">
-          <el-icon><Upload /></el-icon> 导入文档
-        </button>
-        <input ref="fileInput" type="file" multiple style="display:none" @change="onFilePick" />
-        <button class="pill-btn" @click="$router.push('/workbench/new')">
-          <el-icon><Plus /></el-icon> 新建文档
+        <template v-if="currentUser">
+          <button class="pill-btn ghost" @click="fileInput.click()">
+            <el-icon><Upload /></el-icon> 导入文档
+          </button>
+          <input ref="fileInput" type="file" multiple style="display:none" @change="onFilePick" />
+          <button class="pill-btn" @click="$router.push('/workbench/new')">
+            <el-icon><Plus /></el-icon> 新建文档
+          </button>
+        </template>
+        <button v-else class="pill-btn" @click="$router.push('/login?redirect=' + encodeURIComponent('/workbench/docs'))">
+          <el-icon><User /></el-icon> 登录以创作
         </button>
         <div class="view-switch">
           <el-radio-group v-model="viewMode" size="small">
@@ -121,6 +126,7 @@ import { wendangApi, typeColor } from '@/api'
 import { useDropImport } from '@/composables/dropImport'
 import { useReveal } from '@/composables/useReveal'
 import { settings } from '@/composables/useSettings'
+import { currentUser } from '@/composables/useAuth'
 
 const route = useRoute()
 const router = useRouter()

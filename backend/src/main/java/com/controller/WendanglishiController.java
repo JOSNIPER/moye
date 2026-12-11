@@ -1,8 +1,11 @@
 package com.controller;
 
 import com.baomidou.mybatisplus.mapper.EntityWrapper;
+import com.annotation.IgnoreAuth;
 import com.entity.WendanglishiEntity;
+import com.entity.WendangxinxiEntity;
 import com.service.WendanglishiService;
+import com.service.WendangxinxiService;
 import com.utils.PageUtils;
 import com.utils.Query;
 import com.utils.R;
@@ -13,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.servlet.http.HttpServletRequest;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
@@ -33,9 +37,13 @@ public class WendanglishiController {
     @Autowired
     private WendanglishiService wendanglishiService;
 
+    @Autowired
+    private WendangxinxiService wendangxinxiService;
+
     /**
-     * 版本列表（按文档id过滤，默认时间倒序）
+     * 版本列表（按文档id过滤，默认时间倒序；访客可读）
      */
+    @IgnoreAuth
     @RequestMapping("/page")
     public R page(@RequestParam Map<String, Object> params) {
         EntityWrapper<WendanglishiEntity> ew = new EntityWrapper<>();
@@ -52,21 +60,31 @@ public class WendanglishiController {
     }
 
     /**
-     * 版本详情
+     * 版本详情（访客可读）
      */
+    @IgnoreAuth
     @RequestMapping("/info/{id}")
     public R info(@PathVariable("id") Long id) {
         return R.ok().put("data", wendanglishiService.selectById(id));
     }
 
     /**
-     * 写入版本快照（保存文档时由前端调用），并清理超出上限的旧版本
+     * 写入版本快照（保存文档时由前端调用），并清理超出上限的旧版本。
+     * 编辑人以服务端登录态为准，前端不可伪造；员工仅能为自己的文档写快照。
      */
     @RequestMapping("/save")
-    public R save(@RequestBody WendanglishiEntity lishi) {
+    public R save(@RequestBody WendanglishiEntity lishi, HttpServletRequest request) {
         if (lishi.getWendangid() == null) {
             return R.error("缺少文档id");
         }
+        String me = (String) request.getSession().getAttribute("username");
+        boolean admin = "管理员".equals(request.getSession().getAttribute("role"));
+        if (!admin) {
+            WendangxinxiEntity doc = wendangxinxiService.selectById(lishi.getWendangid());
+            if (doc == null) return R.error("文档不存在");
+            if (me == null || !me.equals(doc.getZuozhe())) return R.error(403, "仅创建者可维护该文档的历史版本");
+        }
+        lishi.setBianjiren(me);
         lishi.setId(new Date().getTime() + new Double(Math.floor(Math.random() * 1000)).longValue());
         wendanglishiService.insert(lishi);
 

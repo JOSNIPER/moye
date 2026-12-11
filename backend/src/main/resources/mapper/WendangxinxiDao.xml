@@ -12,6 +12,7 @@
         <result property="neirongmd" column="neirongmd"/>
         <result property="xiangmu" column="xiangmu"/>
         <result property="fujian" column="fujian"/>
+        <result property="zuozhe" column="zuozhe"/>
         <result property="faburiqi" column="faburiqi"/>
     </resultMap>
 

@@ -94,6 +94,7 @@ import { wendangApi, saveHistory, uploadFile, UPLOAD_URL, fileUrl } from '@/api'
 import { useDropImport } from '@/composables/dropImport'
 import { useReveal } from '@/composables/useReveal'
 import { settings } from '@/composables/useSettings'
+import { currentUser } from '@/composables/useAuth'
 
 useReveal()
 const route = useRoute()
@@ -227,6 +228,12 @@ async function load(id) {
   try {
     const res = await wendangApi.detail(id)
     if (res.code === 0 && res.data) {
+      // 归属门控：他人文档只读（后端亦强制校验）
+      if (currentUser.value && res.data.zuozhe && res.data.zuozhe !== currentUser.value.username) {
+        ElMessage.warning('该文档由其他员工创建，仅创建者可编辑')
+        router.replace('/workbench/doc/' + id)
+        return
+      }
       Object.keys(form).forEach(k => { if (res.data[k] != null) form[k] = res.data[k] })
       if (form.neirongmd === ' ') form.neirongmd = ''
     } else ElMessage.error('文档不存在')

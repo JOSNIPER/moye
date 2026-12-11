@@ -3,6 +3,13 @@ import Layout from '@/layout/index.vue'
 
 const routes = [
   {
+    // 员工登录（访客无需登录即可只读浏览）
+    path: '/login',
+    name: 'Login',
+    component: () => import('@/views/Login.vue'),
+    meta: { title: '员工登录 - 墨页' }
+  },
+  {
     // 官网落地页（模仿腾讯文档官网），点击「立即体验」进入工作台
     path: '/',
     name: 'Landing',
@@ -36,13 +43,13 @@ const routes = [
         path: 'new',
         name: 'DocNew',
         component: () => import('@/views/DocEditor.vue'),
-        meta: { title: '新建文档' }
+        meta: { title: '新建文档', auth: true }
       },
       {
         path: 'edit/:id',
         name: 'DocEdit',
         component: () => import('@/views/DocEditor.vue'),
-        meta: { title: '编辑文档' }
+        meta: { title: '编辑文档', auth: true }
       },
       {
         path: 'notices',
@@ -61,6 +68,14 @@ const router = createRouter({
   history: createWebHistory(),
   routes,
   scrollBehavior() { return { top: 0 } }
+})
+
+// 创作类路由需员工登录；浏览类路由对访客开放
+router.beforeEach((to) => {
+  if (to.meta.auth && !localStorage.getItem('front_token')) {
+    return '/login?redirect=' + encodeURIComponent(to.fullPath)
+  }
+  return true
 })
 
 export default router

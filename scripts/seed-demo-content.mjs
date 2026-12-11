@@ -122,7 +122,7 @@ async function main() {
   const login = await fetch(`${BASE}/users/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: 'username=abo&password=abo'
+    body: 'username=admin&password=123'
   }).then(r => r.json())
   if (login.code !== 0) throw new Error('登录失败')
   const h = { 'Content-Type': 'application/json', Token: login.token }

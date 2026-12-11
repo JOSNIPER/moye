@@ -2,8 +2,8 @@
   <div class="page-container">
     <div class="page-header">
       <div>
-        <h2 class="page-title">文档管理</h2>
-        <p class="page-sub">共 {{ total }} 份文档，支持搜索、分类与附件管理</p>
+        <h2 class="page-title">文档审计</h2>
+        <p class="page-sub">共 {{ total }} 份文档 · 维护元数据、审计正文、管理附件（正文创作请前往前台工作台）</p>
       </div>
       <el-button type="primary" @click="openDialog()">
         <el-icon><Plus /></el-icon> 新增文档
@@ -56,10 +56,11 @@
             <span v-else style="color:#bfbfbf">无</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="操作" width="260" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openDialog(row)">编辑</el-button>
-            <el-button link type="success" size="small" @click="openContent(row)">正文</el-button>
+            <el-button link type="primary" size="small" @click="openDialog(row)">编辑信息</el-button>
+            <el-button link type="success" size="small" @click="openContent(row)">审计正文</el-button>
+            <el-button link type="warning" size="small" @click="openHistory(row)">历史审计</el-button>
             <el-button link type="danger" size="small" @click="handleDelete(row)">删除</el-button>
           </template>
         </el-table-column>
@@ -123,27 +124,64 @@
       </template>
     </el-dialog>
 
-    <!-- 正文编辑弹窗（富文本 / Markdown） -->
-    <el-dialog v-model="contentVisible" :title="'编辑正文 · ' + contentRow.wendangmingcheng"
+    <!-- 正文审计弹窗（只读查看，不提供编辑与保存） -->
+    <el-dialog v-model="contentVisible" :title="'正文审计 · ' + contentRow.wendangmingcheng"
       width="860px" top="5vh" destroy-on-close>
-      <MdEditor v-if="contentRow.leixing === 'Markdown'" v-model="contentHtml" style="height: 440px"
-        :toolbarsExclude="['github', 'save', 'htmlPreview', 'catalog', 'mermaid']" :preview="false" />
-      <RichEditor v-else v-model="contentHtml" height="420px" placeholder="撰写文档正文，保存后可在前台阅读页直接查看…" />
+      <div class="audit-tip">
+        <el-icon><InfoFilled /></el-icon>
+        <span>此处仅供审计查看。正文内容由前台工作台创作与维护，后台不提供正文编辑与保存。</span>
+      </div>
+      <div class="audit-body">
+        <MdPreview v-if="contentRow.leixing === 'Markdown'" :modelValue="contentHtml" theme="light" />
+        <div v-else class="content-preview" v-html="safeAuditHtml"></div>
+      </div>
       <template #footer>
-        <el-button @click="contentVisible = false">取消</el-button>
-        <el-button type="primary" :loading="contentSaving" @click="saveContent">保存正文</el-button>
+        <el-button type="primary" @click="contentVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 历史审计抽屉（只读追溯：谁在何时改了什么） -->
+    <el-drawer v-model="historyVisible" :title="'历史审计 · ' + historyRow.wendangmingcheng" size="460px">
+      <div class="audit-tip">
+        <el-icon><InfoFilled /></el-icon>
+        <span>只读追溯：前台保存正文、后台维护元数据均留痕；审计查看不产生快照。</span>
+      </div>
+      <div v-loading="historyLoading" class="history-list">
+        <div v-for="(v, i) in versions" :key="v.id" class="history-item" @click="previewVersion(v)">
+          <div class="history-main">
+            <div class="history-title">
+              <span class="history-index">v{{ versions.length - i }}</span>
+              {{ v.beizhu || '编辑保存' }}
+              <el-tag v-if="i === 0" size="small" type="success" effect="light">最新</el-tag>
+            </div>
+            <div class="history-meta">{{ v.bianjiren || '-' }} · {{ v.addtime }}</div>
+          </div>
+          <el-button link type="primary" size="small" @click.stop="previewVersion(v)">查看</el-button>
+        </div>
+        <el-empty v-if="!historyLoading && !versions.length" description="暂无历史版本" :image-size="60" />
+      </div>
+    </el-drawer>
+
+    <!-- 版本预览（只读） -->
+    <el-dialog v-model="previewVisible" :title="'版本预览 · ' + (previewRow.addtime || '')" width="760px" top="6vh">
+      <div class="preview-meta">{{ previewRow.bianjiren }} · {{ previewRow.beizhu }}</div>
+      <MdPreview v-if="previewRow.leixing === 'Markdown' && (previewRow.neirongmd || '').trim()"
+        :modelValue="previewRow.neirongmd" theme="light" />
+      <div v-else class="content-preview preview-body" v-html="safePreviewHtml"></div>
+      <template #footer>
+        <el-button type="primary" @click="previewVisible = false">关闭</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { MdEditor } from 'md-editor-v3'
+import { MdPreview } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
+import DOMPurify from 'dompurify'
 import { wendangApi, lishiApi, typeColor } from '@/api'
-import RichEditor from '@/components/RichEditor.vue'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -156,7 +194,7 @@ const projectOptions = ref([])
 const adminName = () => {
   try { return JSON.parse(localStorage.getItem('userInfo'))?.username || '管理员' } catch { return '管理员' }
 }
-// 历史快照（后台编辑人记管理员用户名）
+// 元数据变更留痕（后台编辑人记管理员用户名，正文留痕由前台创作时写入）
 function snapshot(doc, beizhu) {
   return lishiApi.save({
     wendangid: doc.id, wendangmingcheng: doc.wendangmingcheng, leixing: doc.leixing,
@@ -171,9 +209,8 @@ async function loadProjects() {
   projectOptions.value = [...set]
 }
 
-// 正文编辑
+// 正文审计（只读）
 const contentVisible = ref(false)
-const contentSaving = ref(false)
 const contentRow = ref({})
 const contentHtml = ref('')
 
@@ -188,25 +225,30 @@ function openContent(row) {
   if (contentHtml.value === ' ') contentHtml.value = ''
   contentVisible.value = true
 }
-async function saveContent() {
-  contentSaving.value = true
+// 说明：后台不提供正文编辑与保存。正文的创作/修改统一在前台工作台完成，
+// 后台仅保留只读审计（见 front/src/views/DocEditor.vue）。
+// 富文本审计渲染前消毒，防存储型 XSS
+const safeAuditHtml = computed(() => DOMPurify.sanitize(contentHtml.value || '暂无正文内容'))
+
+// 历史审计（只读）：追溯正文与元数据的每次留痕
+const historyVisible = ref(false)
+const historyLoading = ref(false)
+const historyRow = ref({})
+const versions = ref([])
+const previewVisible = ref(false)
+const previewRow = ref({})
+const safePreviewHtml = computed(() => DOMPurify.sanitize(previewRow.value.neirong || '<p>（空正文）</p>'))
+
+async function openHistory(row) {
+  historyRow.value = row
+  historyVisible.value = true
+  historyLoading.value = true
   try {
-    const isMd = contentRow.value.leixing === 'Markdown'
-    // 传完整对象：xiangmu 为 IGNORED 策略，缺省会被置 null
-    const payload = {
-      ...contentRow.value,
-      neirong: isMd ? ' ' : (contentHtml.value || ' '),
-      neirongmd: isMd ? (contentHtml.value || ' ') : ' '
-    }
-    const res = await wendangApi.update(payload)
-    if (res.code === 0) {
-      await snapshot(payload, isMd ? '后台编辑 Markdown' : '后台编辑正文')
-      ElMessage.success('正文已保存')
-      contentVisible.value = false
-      loadData()
-    } else ElMessage.error(res.msg || '保存失败')
-  } finally { contentSaving.value = false }
+    const res = await lishiApi.page({ wendangid: row.id, page: 1, limit: 50 })
+    versions.value = res.data?.list || []
+  } finally { historyLoading.value = false }
 }
+function previewVersion(v) { previewRow.value = v; previewVisible.value = true }
 
 const dialogVisible = ref(false)
 const dialogTitle = ref('新增文档')
@@ -253,13 +295,13 @@ async function handleSave() {
     const payload = { ...form, xiangmu: form.xiangmu || null }
     if (form.id) {
       await wendangApi.update(payload)
-      await snapshot(payload, '后台编辑元数据')
+      await snapshot(payload, '后台维护元数据')
       ElMessage.success('修改成功')
     } else {
       await wendangApi.save(payload)
       const q = await wendangApi.page({ page: 1, limit: 1, wendangmingcheng: payload.wendangmingcheng, sidx: 'id', order: 'DESC' })
       const created = q.data?.list?.[0]
-      if (created) await snapshot(created, '后台新建文档')
+      if (created) await snapshot(created, '后台新建档案')
       ElMessage.success('新增成功')
     }
     dialogVisible.value = false
@@ -300,4 +342,34 @@ onMounted(() => { loadData(); loadProjects() })
 .pagination { display: flex; justify-content: flex-end; margin-top: 16px; }
 .file-name { font-size: 12px; color: #18a058; margin-top: 6px; }
 .card-type-tag :deep(.el-tag) { border-radius: 4px; }
+
+/* 正文审计（只读） */
+.audit-tip {
+  display: flex; align-items: center; gap: 8px; font-size: 13px;
+  padding: 10px 14px; margin-bottom: 14px; border-radius: 10px;
+  background: var(--brand-soft, #e6f6ef); color: #0a7c58;
+}
+.audit-body {
+  max-height: 460px; overflow: auto; padding: 16px;
+  border: 1px solid var(--border-light, #e5e7eb); border-radius: 10px;
+}
+.content-preview { font-size: 14px; line-height: 1.8; color: var(--text-1, #262626); }
+.content-preview img { max-width: 100%; }
+.content-preview table { width: 100%; border-collapse: collapse; }
+.content-preview :deep(td), .content-preview :deep(th) { border: 1px solid var(--border-light, #e5e7eb); padding: 6px 10px; }
+
+/* 历史审计（只读） */
+.history-list { padding: 0 4px; }
+.history-item {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+  border: 1px solid #ececec; border-radius: 12px;
+  margin-bottom: 8px; cursor: pointer; transition: transform .2s ease, box-shadow .2s ease;
+}
+.history-item:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0, 60, 35, .08); }
+.history-main { flex: 1; min-width: 0; }
+.history-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.history-index { color: #8c8c8c; font-weight: 500; font-size: 11px; }
+.history-meta { font-size: 11px; color: #8c8c8c; margin-top: 4px; }
+.preview-meta { font-size: 12px; color: #8c8c8c; margin-bottom: 12px; }
+.preview-body { max-height: 60vh; overflow-y: auto; }
 </style>

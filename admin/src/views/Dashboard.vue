@@ -2,8 +2,8 @@
   <div class="page-container">
     <div class="page-header">
       <div>
-        <h2 class="page-title">数据概览</h2>
-        <p class="page-sub">欢迎回来，这里是平台运行概况</p>
+        <h2 class="page-title">数据看板</h2>
+        <p class="page-sub">管理员视角：掌握平台运行数据，维护组织与文档档案（正文创作在前台工作台完成）</p>
       </div>
       <el-tag type="success" effect="plain" round><span class="dot"></span> 系统运行中</el-tag>
     </div>
@@ -58,7 +58,7 @@
           <div class="quick-list">
             <div class="quick-item" @click="$router.push('/wendang')">
               <span class="q-icon" style="background:#e8f7f0;color:#00b96b"><el-icon><DocumentAdd /></el-icon></span>
-              <span class="q-text"><strong>文档管理</strong><small>上传与维护文档资料</small></span>
+              <span class="q-text"><strong>文档审计</strong><small>审计正文、维护文档元数据</small></span>
               <el-icon class="q-arrow"><ArrowRight /></el-icon>
             </div>
             <div class="quick-item" @click="$router.push('/gonggao')">
@@ -73,7 +73,7 @@
             </div>
             <div class="quick-item" @click="goFront">
               <span class="q-icon" style="background:#e6fffb;color:#08979c"><el-icon><View /></el-icon></span>
-              <span class="q-text"><strong>查看前台</strong><small>预览用户端门户</small></span>
+              <span class="q-text"><strong>查看前台</strong><small>前往用户创作工作台</small></span>
               <el-icon class="q-arrow"><ArrowRight /></el-icon>
             </div>
           </div>
@@ -157,4 +157,11 @@ onMounted(loadData)
 .q-text strong { font-size: 13px; font-weight: 600; }
 .q-text small { font-size: 11px; color: var(--text-3); }
 .q-arrow { color: var(--text-4); }
+
+/* 窄屏下统计卡改为纵向排列，避免标签文字被挤成竖排 */
+@media (max-width: 1100px) {
+  .stat-card { flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px; }
+  .stat-body { width: 100%; }
+  .stat-label { white-space: nowrap; }
+}
 </style>

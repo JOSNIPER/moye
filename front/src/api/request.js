@@ -1,46 +1,27 @@
 import axios from 'axios'
+import { clearSession } from '@/composables/useAuth'
 
 const BASE = '/springbootpkh49'
-const DEMO_USER = { username: 'abo', password: 'abo' }
 
-// 前台是只读展示，但后端接口需要 Token。
-// 这里在首次请求前用演示账号静默登录一次，拿到的 token 存本地复用，访客无需手动登录。
-let loginPromise = null
-
-async function ensureToken() {
-  if (localStorage.getItem('front_token')) return
-  if (!loginPromise) {
-    loginPromise = axios.post(`${BASE}/users/login`,
-      new URLSearchParams(DEMO_USER), { timeout: 10000 })
-      .then(res => {
-        if (res.data?.code === 0 && res.data.token) {
-          localStorage.setItem('front_token', res.data.token)
-        }
-      })
-      .finally(() => { loginPromise = null })
-  }
-  return loginPromise
-}
-
+// 前台三角色：访客匿名只读（读接口后端已放开）；员工登录后创作自有文档；
+// 管理员走管理控制台。不再静默登录任何账号。
 const request = axios.create({ baseURL: BASE, timeout: 15000 })
 
-request.interceptors.request.use(async (config) => {
-  await ensureToken()
+request.interceptors.request.use((config) => {
   const token = localStorage.getItem('front_token')
   if (token) config.headers['Token'] = token
   return config
 })
 
 request.interceptors.response.use(
-  async (response) => {
+  (response) => {
     const res = response.data
-    // token 过期（后端返回 code:401）：清除旧 token，静默重新登录后重试一次原请求
-    // _retried 标记防止重试仍失败时无限循环
-    if (res && res.code === 401 && !response.config._retried) {
-      response.config._retried = true
-      localStorage.removeItem('front_token')
-      await ensureToken()
-      return request(response.config)
+    // 写接口 401：登录态失效 → 清会话去登录页（读接口对访客开放，不会走到这里）
+    if (res && res.code === 401) {
+      clearSession()
+      if (!location.pathname.startsWith('/login')) {
+        location.href = '/login?redirect=' + encodeURIComponent(location.pathname + location.search)
+      }
     }
     return res
   },

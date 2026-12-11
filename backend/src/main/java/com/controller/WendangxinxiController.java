@@ -52,8 +52,9 @@ public class WendangxinxiController {
 
 
     /**
-     * 后端列表
+     * 后端列表（访客可读：企业内知识公开浏览）
      */
+    @IgnoreAuth
     @RequestMapping("/page")
     public R page(@RequestParam Map<String, Object> params,WendangxinxiEntity wendangxinxi,
 		HttpServletRequest request){
@@ -64,8 +65,9 @@ public class WendangxinxiController {
     }
     
     /**
-     * 前端列表
+     * 前端列表（访客可读）
      */
+    @IgnoreAuth
     @RequestMapping("/list")
     public R list(@RequestParam Map<String, Object> params,WendangxinxiEntity wendangxinxi, HttpServletRequest request){
         EntityWrapper<WendangxinxiEntity> ew = new EntityWrapper<WendangxinxiEntity>();
@@ -74,8 +76,9 @@ public class WendangxinxiController {
     }
 
 	/**
-     * 列表
+     * 列表（访客可读）
      */
+    @IgnoreAuth
     @RequestMapping("/lists")
     public R list( WendangxinxiEntity wendangxinxi){
        	EntityWrapper<WendangxinxiEntity> ew = new EntityWrapper<WendangxinxiEntity>();
@@ -84,8 +87,9 @@ public class WendangxinxiController {
     }
 
 	 /**
-     * 查询
+     * 查询（访客可读）
      */
+    @IgnoreAuth
     @RequestMapping("/query")
     public R query(WendangxinxiEntity wendangxinxi){
         EntityWrapper< WendangxinxiEntity> ew = new EntityWrapper< WendangxinxiEntity>();
@@ -95,8 +99,9 @@ public class WendangxinxiController {
     }
 	
     /**
-     * 后端详情
+     * 后端详情（访客可读）
      */
+    @IgnoreAuth
     @RequestMapping("/info/{id}")
     public R info(@PathVariable("id") Long id){
         WendangxinxiEntity wendangxinxi = wendangxinxiService.selectById(id);
@@ -104,8 +109,9 @@ public class WendangxinxiController {
     }
 
     /**
-     * 前端详情
+     * 前端详情（访客可读）
      */
+    @IgnoreAuth
     @RequestMapping("/detail/{id}")
     public R detail(@PathVariable("id") Long id){
         WendangxinxiEntity wendangxinxi = wendangxinxiService.selectById(id);
@@ -122,6 +128,7 @@ public class WendangxinxiController {
     public R save(@RequestBody WendangxinxiEntity wendangxinxi, HttpServletRequest request){
     	// ID 交由数据库自增（原模板用时间戳+随机数，导致新旧数据 ID 位数不一）
     	//ValidatorUtils.validateEntity(wendangxinxi);
+        fillOwner(wendangxinxi, request);
         wendangxinxiService.insert(wendangxinxi);
         return R.ok();
     }
@@ -133,28 +140,69 @@ public class WendangxinxiController {
     public R add(@RequestBody WendangxinxiEntity wendangxinxi, HttpServletRequest request){
     	// ID 交由数据库自增（同 save）
     	//ValidatorUtils.validateEntity(wendangxinxi);
+        fillOwner(wendangxinxi, request);
         wendangxinxiService.insert(wendangxinxi);
         return R.ok();
     }
 
     /**
-     * 修改
+     * 修改（员工仅能改自己创建的文档，管理员可治理全部）
      */
     @RequestMapping("/update")
     public R update(@RequestBody WendangxinxiEntity wendangxinxi, HttpServletRequest request){
         //ValidatorUtils.validateEntity(wendangxinxi);
+        if (wendangxinxi.getId() == null) return R.error("缺少文档id");
+        R deny = checkOwner(request, wendangxinxi.getId());
+        if (deny != null) return deny;
+        if (!isAdmin(request)) {
+            // 员工不得篡改归属：归属保持原创建人
+            wendangxinxi.setZuozhe(wendangxinxiService.selectById(wendangxinxi.getId()).getZuozhe());
+        }
         wendangxinxiService.updateById(wendangxinxi);//全部更新
         return R.ok();
     }
     
 
     /**
-     * 删除
+     * 删除（员工仅能删自己创建的文档，管理员可治理全部）
      */
     @RequestMapping("/delete")
-    public R delete(@RequestBody Long[] ids){
+    public R delete(@RequestBody Long[] ids, HttpServletRequest request){
+        for (Long id : ids) {
+            R deny = checkOwner(request, id);
+            if (deny != null) return deny;
+        }
         wendangxinxiService.deleteBatchIds(Arrays.asList(ids));
         return R.ok();
+    }
+
+    /** 当前登录用户名（拦截器注入 session） */
+    private String currUser(HttpServletRequest request) {
+        Object u = request.getSession().getAttribute("username");
+        return u == null ? null : u.toString();
+    }
+
+    private boolean isAdmin(HttpServletRequest request) {
+        return "管理员".equals(request.getSession().getAttribute("role"));
+    }
+
+    /** 新建时记录创建人：员工强制记本人，管理员缺省记本人 */
+    private void fillOwner(WendangxinxiEntity wendangxinxi, HttpServletRequest request) {
+        if (!isAdmin(request) || wendangxinxi.getZuozhe() == null || wendangxinxi.getZuozhe().trim().isEmpty()) {
+            wendangxinxi.setZuozhe(currUser(request));
+        }
+    }
+
+    /** 归属校验：非管理员且非创建人 → 403 */
+    private R checkOwner(HttpServletRequest request, Long id) {
+        if (isAdmin(request)) return null;
+        WendangxinxiEntity old = wendangxinxiService.selectById(id);
+        if (old == null) return R.error("文档不存在");
+        String me = currUser(request);
+        if (me == null || !me.equals(old.getZuozhe())) {
+            return R.error(403, "仅创建者可修改或删除该文档");
+        }
+        return null;
     }
     
     /**

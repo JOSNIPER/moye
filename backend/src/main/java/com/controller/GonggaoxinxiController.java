@@ -54,6 +54,7 @@ public class GonggaoxinxiController {
     /**
      * 后端列表
      */
+    @IgnoreAuth
     @RequestMapping("/page")
     public R page(@RequestParam Map<String, Object> params,GonggaoxinxiEntity gonggaoxinxi,
 		HttpServletRequest request){
@@ -66,6 +67,7 @@ public class GonggaoxinxiController {
     /**
      * 前端列表
      */
+    @IgnoreAuth
     @RequestMapping("/list")
     public R list(@RequestParam Map<String, Object> params,GonggaoxinxiEntity gonggaoxinxi, HttpServletRequest request){
         EntityWrapper<GonggaoxinxiEntity> ew = new EntityWrapper<GonggaoxinxiEntity>();
@@ -76,6 +78,7 @@ public class GonggaoxinxiController {
 	/**
      * 列表
      */
+    @IgnoreAuth
     @RequestMapping("/lists")
     public R list( GonggaoxinxiEntity gonggaoxinxi){
        	EntityWrapper<GonggaoxinxiEntity> ew = new EntityWrapper<GonggaoxinxiEntity>();
@@ -86,6 +89,7 @@ public class GonggaoxinxiController {
 	 /**
      * 查询
      */
+    @IgnoreAuth
     @RequestMapping("/query")
     public R query(GonggaoxinxiEntity gonggaoxinxi){
         EntityWrapper< GonggaoxinxiEntity> ew = new EntityWrapper< GonggaoxinxiEntity>();
@@ -97,6 +101,7 @@ public class GonggaoxinxiController {
     /**
      * 后端详情
      */
+    @IgnoreAuth
     @RequestMapping("/info/{id}")
     public R info(@PathVariable("id") Long id){
         GonggaoxinxiEntity gonggaoxinxi = gonggaoxinxiService.selectById(id);
@@ -106,6 +111,7 @@ public class GonggaoxinxiController {
     /**
      * 前端详情
      */
+    @IgnoreAuth
     @RequestMapping("/detail/{id}")
     public R detail(@PathVariable("id") Long id){
         GonggaoxinxiEntity gonggaoxinxi = gonggaoxinxiService.selectById(id);

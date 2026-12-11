@@ -17,13 +17,13 @@ const routes = [
         path: 'dashboard',
         name: 'Dashboard',
         component: () => import('@/views/Dashboard.vue'),
-        meta: { title: '首页概览', icon: 'DataBoard' }
+        meta: { title: '数据看板', icon: 'DataBoard' }
       },
       {
         path: 'wendang',
         name: 'Wendang',
         component: () => import('@/views/WendangList.vue'),
-        meta: { title: '文档管理', icon: 'Document' }
+        meta: { title: '文档审计', icon: 'Document', group: 'content' }
       },
       {
         path: 'bumen',
@@ -41,7 +41,7 @@ const routes = [
         path: 'gonggao',
         name: 'Gonggao',
         component: () => import('@/views/SimpleTable.vue'),
-        meta: { title: '公告管理', icon: 'Bell' }
+        meta: { title: '公告管理', icon: 'Bell', group: 'content' }
       },
       {
         path: 'yuangong',

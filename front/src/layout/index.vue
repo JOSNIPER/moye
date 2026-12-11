@@ -8,7 +8,7 @@
           <span class="logo-text">墨页</span>
         </div>
         <span class="topbar-divider"></span>
-        <span class="topbar-label">文档工作台</span>
+        <span class="topbar-label">{{ currentUser ? '员工工作台 · 文档创作' : '访客浏览 · 只读' }}</span>
       </div>
 
       <div class="topbar-center">
@@ -20,7 +20,7 @@
       </div>
 
       <div class="topbar-right">
-        <button class="pill-btn" @click="$router.push('/workbench/new')">
+        <button class="pill-btn" @click="goNew">
           <el-icon><Plus /></el-icon> 新建文档
         </button>
         <a class="topbar-link" @click="$router.push('/')">
@@ -52,11 +52,15 @@
             </div>
             <div class="set-divider"></div>
             <button class="pill-btn ghost set-admin" @click="goAdmin">
-              <el-icon><Monitor /></el-icon> 进入后台 <span class="pill-arrow">→</span>
+              <el-icon><Monitor /></el-icon> 管理控制台 <span class="pill-arrow">→</span>
             </button>
           </div>
         </el-popover>
-        <div class="avatar" title="访客用户">访</div>
+        <a v-if="currentUser" class="topbar-link" @click="logout">退出</a>
+        <a v-else class="topbar-link" @click="$router.push('/login')">登录</a>
+        <div class="avatar" :title="currentUser ? '员工 ' + currentUser.username : '访客用户（只读）'">
+          {{ currentUser ? currentUser.username.slice(0, 1).toUpperCase() : '访' }}
+        </div>
       </div>
     </header>
 
@@ -106,6 +110,11 @@
             <div class="side-promo-title"><span class="dot"></span> 拖拽即导入</div>
             <p>把 .md 或 Office 文件拖进文档中心，自动建档并记录首版历史。</p>
           </div>
+          <div class="role-note">
+            <el-icon><InfoFilled /></el-icon>
+            <span v-if="currentUser">已登录员工 {{ currentUser.username }}：可创作与维护自己的文档，他人文档只读；组织与公告由管理控制台维护。</span>
+            <span v-else>访客可阅读与下载；登录员工账号后可创作并维护自己的文档。</span>
+          </div>
         </div>
       </aside>
 
@@ -120,8 +129,10 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { wendangApi } from '@/api'
 import { settings } from '@/composables/useSettings'
+import { currentUser, clearSession } from '@/composables/useAuth'
 
 const route = useRoute()
 const router = useRouter()
@@ -169,6 +180,15 @@ function doSearch() {
   router.push(q ? '/workbench/docs?q=' + encodeURIComponent(q) : '/workbench/docs')
 }
 function goAdmin() { window.open('http://localhost:5173', '_blank') }
+function goNew() {
+  if (currentUser.value) router.push('/workbench/new')
+  else router.push('/login?redirect=' + encodeURIComponent('/workbench/new'))
+}
+function logout() {
+  clearSession()
+  ElMessage.success('已退出登录，当前为访客只读模式')
+  router.push('/workbench/docs')
+}
 
 onMounted(loadStats)
 // 新建/编辑/删除后回到列表等页面时刷新分类计数，避免角标过期
@@ -247,6 +267,11 @@ watch(() => route.path, loadStats)
 .side-promo-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #00996b; margin-bottom: 6px; }
 .side-promo-title .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); animation: wb-floaty 5s ease-in-out infinite; }
 .side-promo p { margin: 0; font-size: 11px; color: #6b8f7d; line-height: 1.7; }
+.role-note {
+  display: flex; align-items: flex-start; gap: 6px; margin-top: 10px;
+  font-size: 11px; line-height: 1.6; color: var(--text-4);
+}
+.role-note .el-icon { margin-top: 2px; flex-shrink: 0; }
 
 /* 主内容 */
 .main-content { flex: 1; min-width: 0; padding: 28px 32px 48px; }

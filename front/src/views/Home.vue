@@ -4,11 +4,11 @@
     <div class="welcome reveal">
       <div class="wb-glow glow-a"></div>
       <div class="welcome-copy">
-        <span class="wb-badge"><span class="dot"></span> 文档工作台 · WORKBENCH</span>
-        <h1>{{ greeting }}，访客</h1>
-        <p class="wb-sub">在这里阅读、撰写和管理你的文档——写完即沉淀，沉淀即可查。</p>
+        <span class="wb-badge"><span class="dot"></span> 用户工作台 · WORKBENCH</span>
+        <h1>{{ greeting }}，{{ currentUser ? currentUser.username : '访客' }}</h1>
+        <p class="wb-sub">在这里阅读、撰写与沉淀文档——写完即可查，历史版本全程留痕。</p>
       </div>
-      <button class="pill-btn big" @click="$router.push('/workbench/new')">
+      <button class="pill-btn big" @click="goNew">
         <el-icon><Plus /></el-icon> 新建文档 <span class="pill-arrow">→</span>
       </button>
     </div>
@@ -74,7 +74,7 @@
         <div class="panel wb-card reveal d3">
           <div class="panel-header"><div class="panel-title">快捷入口</div></div>
           <div class="quick-grid">
-            <div class="quick-item" @click="$router.push('/workbench/new')">
+            <div class="quick-item" @click="goNew">
               <el-icon :size="18"><EditPen /></el-icon><span>写文档</span>
             </div>
             <div class="quick-item" @click="$router.push('/workbench/docs')">
@@ -98,8 +98,13 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { wendangApi, gonggaoApi, typeColor } from '@/api'
 import { useReveal, countUp } from '@/composables/useReveal'
+import { currentUser } from '@/composables/useAuth'
 
 const router = useRouter()
+function goNew() {
+  if (currentUser.value) router.push('/workbench/new')
+  else router.push('/login?redirect=' + encodeURIComponent('/workbench/new'))
+}
 const docs = ref([])
 const notices = ref([])
 const allDocs = ref([])

@@ -4,7 +4,7 @@
       <div class="login-brand">
         <img :src="'/favicon.svg'" alt="墨页 Logo" class="brand-icon" />
         <h1>在线文档管理系统</h1>
-        <p>Document Management System · 后台管理</p>
+        <p>Document Management System · 管理控制台</p>
       </div>
 
       <el-form ref="formRef" :model="form" :rules="rules" class="login-form" @keyup.enter="handleLogin">
@@ -19,7 +19,7 @@
         </el-form-item>
       </el-form>
 
-      <div class="login-tip">测试账号：abo / abo</div>
+      <div class="login-tip">测试账号：admin / 123</div>
     </div>
   </div>
 </template>

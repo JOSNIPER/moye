@@ -15,6 +15,12 @@ export function useDropImport(onDone) {
   async function importFiles(files) {
     const list = Array.from(files || [])
     if (!list.length) return
+    // 导入=创作：仅登录员工可用，访客引导登录
+    if (!localStorage.getItem('front_token')) {
+      ElMessage.warning('请先登录员工账号，再导入文档')
+      location.href = '/login?redirect=' + encodeURIComponent(location.pathname)
+      return
+    }
     let ok = 0
     for (const file of list) {
       try {

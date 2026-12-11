@@ -25,7 +25,8 @@ export const lishiApi = {
 }
 
 // 保存文档后写一条历史快照（正文/Markdown/项目/类型全量快照）
-export function saveHistory(doc, { bianjiren = '访客', beizhu = '编辑保存' } = {}) {
+// 编辑人由后端按登录态记录，前端不传，防伪造
+export function saveHistory(doc, { beizhu = '编辑保存' } = {}) {
   return lishiApi.save({
     wendangid: doc.id,
     wendangmingcheng: doc.wendangmingcheng,
@@ -33,7 +34,6 @@ export function saveHistory(doc, { bianjiren = '访客', beizhu = '编辑保存'
     neirong: doc.neirong || '',
     neirongmd: doc.neirongmd || '',
     xiangmu: doc.xiangmu || '',
-    bianjiren,
     beizhu
   }).catch(e => console.error('历史快照写入失败', e))
 }

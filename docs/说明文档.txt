@@ -4,7 +4,7 @@
 后台地址
 http://localhost:8080/springbootpkh49/admin/dist/index.html
 
-管理员  abo 密码 abo
+管理员  admin 密码 123
 
  
 

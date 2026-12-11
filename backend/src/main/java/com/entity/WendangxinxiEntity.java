@@ -93,7 +93,12 @@ public class WendangxinxiEntity<T> implements Serializable {
 	 */
 					
 	private String fujian;
-	
+
+	/**
+	 * 创建人账号（员工本人维护自己的文档；管理员可治理全部）
+	 */
+	private String zuozhe;
+
 	/**
 	 * 发布日期
 	 */
@@ -204,6 +209,18 @@ public class WendangxinxiEntity<T> implements Serializable {
 	 */
 	public String getFujian() {
 		return fujian;
+	}
+	/**
+	 * 设置：创建人账号
+	 */
+	public void setZuozhe(String zuozhe) {
+		this.zuozhe = zuozhe;
+	}
+	/**
+	 * 获取：创建人账号
+	 */
+	public String getZuozhe() {
+		return zuozhe;
 	}
 	/**
 	 * 设置：发布日期
