@@ -84,7 +84,7 @@ public class AuthorizationInterceptor implements HandlerInterceptor {
             boolean write = path.endsWith("/save") || path.endsWith("/add")
                     || path.endsWith("/update") || path.endsWith("/delete");
             boolean denied = !admin && (
-                    (path.startsWith("/users/") && !path.equals("/users/session") && !path.equals("/users/logout"))
+                    (path.startsWith("/users/") && !path.equals("/users/session") && !path.equals("/users/logout") && !path.equals("/users/updatePass"))
                     || path.startsWith("/bumen/")
                     || path.startsWith("/gangwei/") || path.startsWith("/yuangong/")
                     || (path.startsWith("/gonggaoxinxi/") && write)

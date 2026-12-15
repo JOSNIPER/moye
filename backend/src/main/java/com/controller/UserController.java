@@ -97,6 +97,23 @@ public class UserController{
     }
 	
 	/**
+	 * 自助修改密码（登录用户改本人密码，须校验旧口令；管理员与员工通用）
+	 */
+	@PostMapping(value = "/updatePass")
+	public R updatePass(String oldPassword, String newPassword, HttpServletRequest request) {
+		String username = (String) request.getSession().getAttribute("username");
+		if (username == null) return R.error(401, "请先登录");
+		if (newPassword == null || newPassword.trim().length() < 6) return R.error("新密码至少6位");
+		UserEntity user = userService.selectOne(new EntityWrapper<UserEntity>().eq("username", username));
+		if (user == null || !user.getPassword().equals(hashPwd(username, oldPassword))) {
+			return R.error("旧密码不正确");
+		}
+		user.setPassword(hashPwd(username, newPassword.trim()));
+		userService.updateById(user);
+		return R.ok("密码修改成功");
+	}
+
+	/**
      * 列表
      */
     @RequestMapping("/page")

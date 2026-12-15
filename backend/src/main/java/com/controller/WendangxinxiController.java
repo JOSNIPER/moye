@@ -26,6 +26,10 @@ import com.annotation.IgnoreAuth;
 
 import com.entity.WendangxinxiEntity;
 import com.entity.view.WendangxinxiView;
+import com.entity.UserEntity;
+import com.entity.WendanglishiEntity;
+import com.service.UserService;
+import com.service.WendanglishiService;
 
 import com.service.WendangxinxiService;
 import com.service.TokenService;
@@ -48,6 +52,10 @@ import com.utils.CommonUtil;
 public class WendangxinxiController {
     @Autowired
     private WendangxinxiService wendangxinxiService;
+    @Autowired
+    private UserService userService;
+    @Autowired
+    private WendanglishiService wendanglishiService;
     
 
 
@@ -128,7 +136,8 @@ public class WendangxinxiController {
     public R save(@RequestBody WendangxinxiEntity wendangxinxi, HttpServletRequest request){
     	// ID 交由数据库自增（原模板用时间戳+随机数，导致新旧数据 ID 位数不一）
     	//ValidatorUtils.validateEntity(wendangxinxi);
-        fillOwner(wendangxinxi, request);
+        R ownerDeny = fillOwner(wendangxinxi, request);
+        if (ownerDeny != null) return ownerDeny;
         wendangxinxiService.insert(wendangxinxi);
         return R.ok();
     }
@@ -140,7 +149,8 @@ public class WendangxinxiController {
     public R add(@RequestBody WendangxinxiEntity wendangxinxi, HttpServletRequest request){
     	// ID 交由数据库自增（同 save）
     	//ValidatorUtils.validateEntity(wendangxinxi);
-        fillOwner(wendangxinxi, request);
+        R ownerDeny = fillOwner(wendangxinxi, request);
+        if (ownerDeny != null) return ownerDeny;
         wendangxinxiService.insert(wendangxinxi);
         return R.ok();
     }
@@ -157,6 +167,18 @@ public class WendangxinxiController {
         if (!isAdmin(request)) {
             // 员工不得篡改归属：归属保持原创建人
             wendangxinxi.setZuozhe(wendangxinxiService.selectById(wendangxinxi.getId()).getZuozhe());
+        } else if (wendangxinxi.getZuozhe() == null || wendangxinxi.getZuozhe().trim().isEmpty()) {
+            // 管理员未传归属时保持原创建人，避免归属被清空产生无主文档
+            wendangxinxi.setZuozhe(wendangxinxiService.selectById(wendangxinxi.getId()).getZuozhe());
+        } else {
+            // 管理员可将文档归属转移给现有员工账号（治理动作，留痕由后台快照记录）；归属不变时不做转移校验
+            String oldZ = wendangxinxiService.selectById(wendangxinxi.getId()).getZuozhe();
+            String newZ = wendangxinxi.getZuozhe().trim();
+            if (!newZ.equals(oldZ)) {
+                UserEntity u = userService.selectOne(new EntityWrapper<UserEntity>().eq("username", newZ));
+                if (u == null || !"员工".equals(u.getRole())) return R.error("归属仅可转移给现有员工账号");
+            }
+            wendangxinxi.setZuozhe(newZ);
         }
         wendangxinxiService.updateById(wendangxinxi);//全部更新
         return R.ok();
@@ -173,6 +195,8 @@ public class WendangxinxiController {
             if (deny != null) return deny;
         }
         wendangxinxiService.deleteBatchIds(Arrays.asList(ids));
+        // 级联清理历史快照，避免留下孤儿版本
+        wendanglishiService.delete(new EntityWrapper<WendanglishiEntity>().in("wendangid", Arrays.asList(ids)));
         return R.ok();
     }
 
@@ -186,11 +210,22 @@ public class WendangxinxiController {
         return "管理员".equals(request.getSession().getAttribute("role"));
     }
 
-    /** 新建时记录创建人：员工强制记本人，管理员缺省记本人 */
-    private void fillOwner(WendangxinxiEntity wendangxinxi, HttpServletRequest request) {
-        if (!isAdmin(request) || wendangxinxi.getZuozhe() == null || wendangxinxi.getZuozhe().trim().isEmpty()) {
+    /** 新建时记录创建人：员工强制记本人；管理员建档必须指定现有员工为创建人（正文创作收口前台） */
+    private R fillOwner(WendangxinxiEntity wendangxinxi, HttpServletRequest request) {
+        if (!isAdmin(request)) {
             wendangxinxi.setZuozhe(currUser(request));
+            return null;
         }
+        String z = wendangxinxi.getZuozhe();
+        if (z == null || z.trim().isEmpty()) {
+            return R.error("管理员建档需指定创建员工，正文创作由员工在前台完成");
+        }
+        UserEntity u = userService.selectOne(new EntityWrapper<UserEntity>().eq("username", z.trim()));
+        if (u == null || !"员工".equals(u.getRole())) {
+            return R.error("创建人须为现有员工账号");
+        }
+        wendangxinxi.setZuozhe(z.trim());
+        return null;
     }
 
     /** 归属校验：非管理员且非创建人 → 403 */

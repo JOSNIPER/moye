@@ -3,11 +3,8 @@
     <div class="page-header">
       <div>
         <h2 class="page-title">文档审计</h2>
-        <p class="page-sub">共 {{ total }} 份文档 · 维护元数据、审计正文、管理附件（正文创作请前往前台工作台）</p>
+        <p class="page-sub">共 {{ total }} 份文档 · 维护元数据、转移归属、审计正文、管理附件（正文创作请前往前台工作台）</p>
       </div>
-      <el-button type="primary" @click="openDialog()">
-        <el-icon><Plus /></el-icon> 新增文档
-      </el-button>
     </div>
 
     <!-- 搜索栏 -->
@@ -79,8 +76,8 @@
       </div>
     </el-card>
 
-    <!-- 新增/编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="560px" destroy-on-close>
+    <!-- 编辑信息弹窗（含归属转移；新建建档收口前台员工端） -->
+    <el-dialog v-model="dialogVisible" title="编辑文档信息" width="560px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
         <el-form-item label="文档名称" prop="wendangmingcheng">
           <el-input v-model="form.wendangmingcheng" placeholder="请输入文档名称" />
@@ -88,6 +85,11 @@
         <el-form-item label="类型" prop="leixing">
           <el-select v-model="form.leixing" placeholder="请选择类型" style="width:100%">
             <el-option v-for="t in typeOptions" :key="t" :label="t" :value="t" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="创建人" prop="zuozhe">
+          <el-select v-model="form.zuozhe" placeholder="创建人员工（可转移归属）" style="width:100%" filterable>
+            <el-option v-for="u in employeeOptions" :key="u.username" :label="u.username" :value="u.username" />
           </el-select>
         </el-form-item>
         <el-form-item label="所属项目">
@@ -181,7 +183,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { MdPreview } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
 import DOMPurify from 'dompurify'
-import { wendangApi, lishiApi, typeColor } from '@/api'
+import { wendangApi, lishiApi, usersApi, typeColor } from '@/api'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -251,12 +253,18 @@ async function openHistory(row) {
 function previewVersion(v) { previewRow.value = v; previewVisible.value = true }
 
 const dialogVisible = ref(false)
-const dialogTitle = ref('新增文档')
 const formRef = ref()
-const form = reactive({ id: null, wendangmingcheng: '', leixing: '', xiangmu: null, wendangjieshao: '', fujian: '', faburiqi: '' })
+const form = reactive({ id: null, wendangmingcheng: '', leixing: '', xiangmu: null, wendangjieshao: '', fujian: '', faburiqi: '', zuozhe: '' })
+const originalZuozhe = ref('')
+const employeeOptions = ref([])
 const rules = {
   wendangmingcheng: [{ required: true, message: '请输入文档名称', trigger: 'blur' }],
-  leixing: [{ required: true, message: '请选择类型', trigger: 'change' }]
+  leixing: [{ required: true, message: '请选择类型', trigger: 'change' }],
+  zuozhe: [{ required: true, message: '请选择创建人员工', trigger: 'change' }]
+}
+async function loadEmployees() {
+  const res = await usersApi.page({ page: 1, limit: 100, role: '员工' })
+  employeeOptions.value = res.data?.list || []
 }
 
 async function loadData() {
@@ -278,12 +286,11 @@ function handleSearch() { query.page = 1; loadData() }
 function resetSearch() { query.wendangmingcheng = ''; query.leixing = ''; handleSearch() }
 
 function openDialog(row) {
-  if (row) {
-    dialogTitle.value = '编辑文档'
-    Object.assign(form, row)
-  } else {
-    dialogTitle.value = '新增文档'
-    Object.assign(form, { id: null, wendangmingcheng: '', leixing: '', xiangmu: null, wendangjieshao: '', fujian: '', faburiqi: '' })
+  Object.assign(form, row)
+  originalZuozhe.value = row.zuozhe || ''
+  // 历史档案归属可能为管理员（基线回填），保留当前值选项以便"不变"提交
+  if (row.zuozhe && !employeeOptions.value.some(u => u.username === row.zuozhe)) {
+    employeeOptions.value = [{ username: row.zuozhe }, ...employeeOptions.value]
   }
   dialogVisible.value = true
 }
@@ -293,17 +300,10 @@ async function handleSave() {
   saving.value = true
   try {
     const payload = { ...form, xiangmu: form.xiangmu || null }
-    if (form.id) {
-      await wendangApi.update(payload)
-      await snapshot(payload, '后台维护元数据')
-      ElMessage.success('修改成功')
-    } else {
-      await wendangApi.save(payload)
-      const q = await wendangApi.page({ page: 1, limit: 1, wendangmingcheng: payload.wendangmingcheng, sidx: 'id', order: 'DESC' })
-      const created = q.data?.list?.[0]
-      if (created) await snapshot(created, '后台新建档案')
-      ElMessage.success('新增成功')
-    }
+    const transferred = form.zuozhe !== originalZuozhe.value
+    await wendangApi.update(payload)
+    await snapshot(payload, transferred ? '后台转移归属' : '后台维护元数据')
+    ElMessage.success(transferred ? '归属已转移给 ' + form.zuozhe : '修改成功')
     dialogVisible.value = false
     loadData()
     loadProjects()
@@ -333,7 +333,7 @@ function downloadFile(url) {
   window.open(url.startsWith('http') ? url : url, '_blank')
 }
 
-onMounted(() => { loadData(); loadProjects() })
+onMounted(() => { loadData(); loadProjects(); loadEmployees() })
 </script>
 
 <style scoped>

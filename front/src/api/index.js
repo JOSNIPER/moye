@@ -38,6 +38,12 @@ export function saveHistory(doc, { beizhu = '编辑保存' } = {}) {
   }).catch(e => console.error('历史快照写入失败', e))
 }
 
+// 账号自助服务：修改本人密码（须校验旧口令，后端按登录态取用户名）
+export const accountApi = {
+  updatePass: (oldPassword, newPassword) =>
+    request.post('/users/updatePass', null, { params: { oldPassword, newPassword } })
+}
+
 // 文件上传地址（el-upload / wangEditor 共用）
 export const UPLOAD_URL = '/springbootpkh49/file/upload'
 export const fileUrl = (name) => `/springbootpkh49/upload/${name}`

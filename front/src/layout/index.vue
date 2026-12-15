@@ -50,6 +50,10 @@
                 <button :class="{ on: settings.defaultView === 'list' }" @click="settings.defaultView = 'list'">列表</button>
               </div>
             </div>
+            <div class="set-row" v-if="currentUser">
+              <span class="set-label"><el-icon><Lock /></el-icon> 账号安全</span>
+              <el-button link type="primary" size="small" @click="openPwd">修改密码</el-button>
+            </div>
             <div class="set-divider"></div>
             <button class="pill-btn ghost set-admin" @click="goAdmin">
               <el-icon><Monitor /></el-icon> 管理控制台 <span class="pill-arrow">→</span>
@@ -63,6 +67,19 @@
         </div>
       </div>
     </header>
+
+    <!-- 员工自助修改密码（须校验旧口令） -->
+    <el-dialog v-model="pwdVisible" title="修改密码" width="420px" destroy-on-close>
+      <el-form label-width="80px">
+        <el-form-item label="旧密码"><el-input v-model="pwdForm.old" type="password" show-password /></el-form-item>
+        <el-form-item label="新密码"><el-input v-model="pwdForm.next" type="password" show-password placeholder="至少6位" /></el-form-item>
+        <el-form-item label="确认新密码"><el-input v-model="pwdForm.confirm" type="password" show-password /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="pwdVisible = false">取消</el-button>
+        <el-button type="primary" :loading="pwdSaving" @click="submitPwd">确定</el-button>
+      </template>
+    </el-dialog>
 
     <div class="body-wrap">
       <!-- 左侧分类导航 -->
@@ -127,10 +144,10 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { wendangApi } from '@/api'
+import { wendangApi, accountApi } from '@/api'
 import { settings } from '@/composables/useSettings'
 import { currentUser, clearSession } from '@/composables/useAuth'
 
@@ -188,6 +205,25 @@ function logout() {
   clearSession()
   ElMessage.success('已退出登录，当前为访客只读模式')
   router.push('/workbench/docs')
+}
+
+const pwdVisible = ref(false)
+const pwdSaving = ref(false)
+const pwdForm = reactive({ old: '', next: '', confirm: '' })
+function openPwd() {
+  pwdForm.old = ''; pwdForm.next = ''; pwdForm.confirm = ''
+  pwdVisible.value = true
+}
+async function submitPwd() {
+  if (!pwdForm.old) return ElMessage.warning('请输入旧密码')
+  if (pwdForm.next.length < 6) return ElMessage.warning('新密码至少6位')
+  if (pwdForm.next !== pwdForm.confirm) return ElMessage.warning('两次输入的新密码不一致')
+  pwdSaving.value = true
+  try {
+    await accountApi.updatePass(pwdForm.old, pwdForm.next)
+    ElMessage.success('密码修改成功')
+    pwdVisible.value = false
+  } finally { pwdSaving.value = false }
 }
 
 onMounted(loadStats)
